@@ -1,27 +1,32 @@
 import { App, normalizePath, TFile } from "obsidian";
-import { insertAtTopOfSection, renderBullet } from "./markdown";
+import { insertAtTopOfThoughtFile, renderBullet } from "./markdown";
 import type { ThoughtItem } from "./types";
 
 export async function appendThought(
   app: App,
-  filePath: string,
+  folderPath: string,
   item: ThoughtItem
 ): Promise<string> {
-  const path = normalizePath(filePath);
+  const path = thoughtFilePath(folderPath, item.section);
   await ensureParentFolder(app, path);
   const bullet = renderBullet(item);
   const file = app.vault.getAbstractFileByPath(path);
 
   if (file instanceof TFile) {
     const current = await app.vault.read(file);
-    const next = insertAtTopOfSection(current, item.section, bullet);
+    const next = insertAtTopOfThoughtFile(current, item.section, bullet);
     await app.vault.modify(file, next);
     return path;
   }
 
-  const seeded = insertAtTopOfSection("", item.section, bullet);
+  const seeded = insertAtTopOfThoughtFile("", item.section, bullet);
   await app.vault.create(path, seeded);
   return path;
+}
+
+export function thoughtFilePath(folderPath: string, section: string): string {
+  const folder = folderPath.trim().replace(/[\\/]+$/, "");
+  return normalizePath(`${folder}/${section}.md`);
 }
 
 async function ensureParentFolder(app: App, path: string): Promise<void> {

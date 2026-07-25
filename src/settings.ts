@@ -5,7 +5,7 @@ import type { Section } from "./types";
 export interface ThoughtCaptureSettings {
   openaiApiKey: string;
   anthropicApiKey: string;
-  thoughtsFilePath: string;
+  thoughtsFolderPath: string;
   showAnotherAfterSave: boolean;
   openSavedFileAfterSave: boolean;
   lastUsedSection: Section;
@@ -15,7 +15,7 @@ export interface ThoughtCaptureSettings {
 export const DEFAULT_SETTINGS: ThoughtCaptureSettings = {
   openaiApiKey: "",
   anthropicApiKey: "",
-  thoughtsFilePath: "09 Thoughts/Thoughts.md",
+  thoughtsFolderPath: "09 Thoughts",
   showAnotherAfterSave: true,
   openSavedFileAfterSave: true,
   lastUsedSection: "Self-Improvement",
@@ -37,14 +37,15 @@ export class ThoughtCaptureSettingTab extends PluginSettingTab {
     containerEl.createEl("h2", { text: "Thought Capture" });
 
     new Setting(containerEl)
-      .setName("Thoughts file path")
-      .setDesc("Single master file for all captured thoughts (relative to vault root).")
+      .setName("Thoughts folder path")
+      .setDesc("Folder containing one capture file per thought type (relative to vault root).")
       .addText((t) =>
         t
-          .setPlaceholder("09 Thoughts/Thoughts.md")
-          .setValue(this.plugin.settings.thoughtsFilePath)
+          .setPlaceholder("09 Thoughts")
+          .setValue(this.plugin.settings.thoughtsFolderPath)
           .onChange(async (v) => {
-            this.plugin.settings.thoughtsFilePath = v.trim() || DEFAULT_SETTINGS.thoughtsFilePath;
+            this.plugin.settings.thoughtsFolderPath =
+              v.trim() || DEFAULT_SETTINGS.thoughtsFolderPath;
             await this.plugin.saveSettings();
           })
       );
@@ -61,7 +62,7 @@ export class ThoughtCaptureSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Open saved file after save")
-      .setDesc("After saving a thought, open the exact thoughts file that was changed.")
+      .setDesc("After saving a thought, open the file for its selected capture type.")
       .addToggle((t) =>
         t.setValue(this.plugin.settings.openSavedFileAfterSave).onChange(async (v) => {
           this.plugin.settings.openSavedFileAfterSave = v;

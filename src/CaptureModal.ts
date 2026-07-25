@@ -34,7 +34,7 @@ export class CaptureModal extends Modal {
     const last = this.plugin.settings.lastUsedSection;
     this.section = (SECTIONS as readonly string[]).includes(last) ? last : "Self-Improvement";
 
-    new Setting(contentEl).setName("Section").addDropdown((d) => {
+    new Setting(contentEl).setName("Capture type").addDropdown((d) => {
       SECTIONS.forEach((s) => d.addOption(s, s));
       d.setValue(this.section);
       d.onChange((v) => {
@@ -162,7 +162,7 @@ export class CaptureModal extends Modal {
     try {
       savedPath = await appendThought(
         this.app,
-        this.plugin.settings.thoughtsFilePath,
+        this.plugin.settings.thoughtsFolderPath,
         { text: finalText, section: this.section }
       );
     } catch (e) {

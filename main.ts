@@ -6,6 +6,10 @@ import {
 } from "./src/settings";
 import { CaptureModal } from "./src/CaptureModal";
 
+type LegacyThoughtCaptureSettings = Partial<ThoughtCaptureSettings> & {
+  thoughtsFilePath?: string;
+};
+
 export default class ThoughtCapturePlugin extends Plugin {
   settings: ThoughtCaptureSettings = DEFAULT_SETTINGS;
 
@@ -38,10 +42,24 @@ export default class ThoughtCapturePlugin extends Plugin {
   }
 
   async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const data = (await this.loadData()) as LegacyThoughtCaptureSettings | null;
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, data || {});
+
+    if (!data?.thoughtsFolderPath && data?.thoughtsFilePath) {
+      this.settings.thoughtsFolderPath = parentFolderOf(data.thoughtsFilePath);
+      await this.saveSettings();
+    }
   }
 
   async saveSettings() {
     await this.saveData(this.settings);
   }
+}
+
+function parentFolderOf(filePath: string): string {
+  const normalized = filePath.trim().replace(/\\/g, "/").replace(/\/+$/, "");
+  const lastSlash = normalized.lastIndexOf("/");
+  return lastSlash >= 0
+    ? normalized.slice(0, lastSlash) || DEFAULT_SETTINGS.thoughtsFolderPath
+    : DEFAULT_SETTINGS.thoughtsFolderPath;
 }

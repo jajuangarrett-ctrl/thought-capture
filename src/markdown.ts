@@ -1,25 +1,23 @@
-import { SECTIONS } from "./types";
 import type { Section, ThoughtItem } from "./types";
 
-const FRONTMATTER = "---\ntype: thoughts-master\n---";
+const FRONTMATTER = "---\ntype: thoughts\n---";
 
-export function buildSkeleton(): string {
-  const headings = SECTIONS.map((s) => `## ${s}\n`).join("\n");
-  return `${FRONTMATTER}\n\n${headings}`;
+export function buildThoughtFile(section: Section): string {
+  return `${FRONTMATTER}\n\n# ${section}\n`;
 }
 
 export function renderBullet(item: ThoughtItem): string {
   return `- ${formatCapturedText(item.text)}\n\n`;
 }
 
-export function insertAtTopOfSection(
+export function insertAtTopOfThoughtFile(
   content: string,
   section: Section,
   bullet: string
 ): string {
-  const ensured = ensureSkeleton(content);
+  const ensured = ensureThoughtFile(content, section);
   const { frontmatter, body } = splitFrontmatter(ensured);
-  const headingText = `## ${section}`;
+  const headingText = `# ${section}`;
   const headingRegex = new RegExp(`^${escapeRegex(headingText)}[ \\t]*$`, "m");
 
   const match = headingRegex.exec(body);
@@ -34,19 +32,18 @@ export function insertAtTopOfSection(
   return `${frontmatter}${body}${trailing}\n${headingText}\n${asCaptureBlock(bullet)}`;
 }
 
-function ensureSkeleton(content: string): string {
+function ensureThoughtFile(content: string, section: Section): string {
   const normalized = normalizeLineEndings(content);
-  if (!normalized.trim()) return buildSkeleton();
+  if (!normalized.trim()) return buildThoughtFile(section);
   const { frontmatter, body } = splitFrontmatter(normalized);
   const fmPart = frontmatter || `${FRONTMATTER}\n`;
-  let result = normalizeLegacyBody(body);
-  for (const s of SECTIONS) {
-    const headingRegex = new RegExp(`^## ${escapeRegex(s)}[ \\t]*$`, "m");
-    if (!headingRegex.test(result)) {
-      const trailing = result.endsWith("\n") ? "" : "\n";
-      result = `${result}${trailing}\n## ${s}\n`;
-    }
+  const headingRegex = new RegExp(`^# ${escapeRegex(section)}[ \\t]*$`, "m");
+  let result = stripLegacyCaptureDates(separateCaptureBullets(body));
+
+  if (!headingRegex.test(result)) {
+    result = `# ${section}\n\n${result.replace(/^\n+/, "")}`;
   }
+
   if (!body.startsWith("\n") && !fmPart.endsWith("\n\n")) {
     return `${fmPart}\n${result}`;
   }
@@ -61,88 +58,6 @@ function splitFrontmatter(content: string): { frontmatter: string; body: string 
 
 function normalizeLineEndings(content: string): string {
   return content.replace(/\r\n?/g, "\n");
-}
-
-function normalizeLegacyBody(body: string): string {
-  return stripLegacyCaptureDates(
-    separateCaptureBullets(
-      mergeDuplicateSections(
-        repairGluedSectionHeadings(stripDuplicateThoughtsFrontmatter(body))
-      )
-    )
-  );
-}
-
-function stripDuplicateThoughtsFrontmatter(body: string): string {
-  return body.replace(/(?:^|\n)---\ntype: thoughts-master\n---\n*/g, "\n");
-}
-
-function repairGluedSectionHeadings(body: string): string {
-  let result = body;
-  for (const section of SECTIONS) {
-    const regex = new RegExp(`^## ${escapeRegex(section)}-\\s+(.+)$`, "gm");
-    result = result.replace(regex, `## ${section}\n- $1`);
-  }
-  return result;
-}
-
-function mergeDuplicateSections(body: string): string {
-  const counts = new Map<Section, number>(
-    SECTIONS.map((s) => [s, 0] as [Section, number])
-  );
-  for (const line of body.split("\n")) {
-    const section = parseCanonicalSectionHeading(line);
-    if (section) counts.set(section, (counts.get(section) || 0) + 1);
-  }
-
-  if (![...counts.values()].some((count) => count > 1)) return body;
-
-  const sections = new Map<Section, string[]>(
-    SECTIONS.map((s) => [s, []] as [Section, string[]])
-  );
-  const prefix: string[] = [];
-  let current: Section | null = null;
-
-  for (const line of body.split("\n")) {
-    const section = parseCanonicalSectionHeading(line);
-    if (section) {
-      current = section;
-      continue;
-    }
-
-    if (current) {
-      sections.get(current)!.push(line);
-    } else {
-      prefix.push(line);
-    }
-  }
-
-  const blocks: string[] = [];
-  const cleanedPrefix = trimBlankLines(prefix).join("\n");
-  if (cleanedPrefix) blocks.push(cleanedPrefix);
-
-  for (const section of SECTIONS) {
-    const lines = trimBlankLines(sections.get(section)!);
-    blocks.push(lines.length > 0 ? `## ${section}\n${lines.join("\n")}` : `## ${section}`);
-  }
-
-  return `${blocks.join("\n\n")}\n`;
-}
-
-function parseCanonicalSectionHeading(line: string): Section | null {
-  const match = line.match(/^##[ \t]+(.+?)[ \t]*$/);
-  if (!match) return null;
-  return (SECTIONS as readonly string[]).includes(match[1])
-    ? (match[1] as Section)
-    : null;
-}
-
-function trimBlankLines(lines: string[]): string[] {
-  let start = 0;
-  let end = lines.length;
-  while (start < end && !lines[start].trim()) start++;
-  while (end > start && !lines[end - 1].trim()) end--;
-  return lines.slice(start, end);
 }
 
 function stripLegacyCaptureDates(body: string): string {
@@ -164,7 +79,7 @@ function separateCaptureBullets(body: string): string {
       isCaptureBullet(line) &&
       previous !== undefined &&
       previous.trim() &&
-      !parseCanonicalSectionHeading(previous)
+      !/^# /.test(previous)
     ) {
       output.push("");
     }
