@@ -44,6 +44,7 @@ export default class ThoughtCapturePlugin extends Plugin {
   async loadSettings() {
     const data = (await this.loadData()) as LegacyThoughtCaptureSettings | null;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data || {});
+    delete (this.settings as LegacyThoughtCaptureSettings).thoughtsFilePath;
 
     if (!data?.thoughtsFolderPath && data?.thoughtsFilePath) {
       this.settings.thoughtsFolderPath = parentFolderOf(data.thoughtsFilePath);
