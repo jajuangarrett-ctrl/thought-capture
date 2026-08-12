@@ -29,6 +29,16 @@ describe("renderBullet", () => {
     expect(renderBullet(item)).toBe("- Read 30 min daily\n\n");
   });
 
+  it("renders AI Building Insights captures as unchecked tasks", () => {
+    const item: ThoughtItem = {
+      section: "AI Building Insights",
+      text: "Prototype the new agent workflow",
+    };
+    expect(renderBullet(item)).toBe(
+      "- [ ] Prototype the new agent workflow\n\n"
+    );
+  });
+
   it("trims whitespace from the text", () => {
     const item: ThoughtItem = { section: "Other", text: "  spacy thought  " };
     expect(renderBullet(item)).toBe("- spacy thought\n\n");
@@ -50,7 +60,7 @@ describe("renderBullet", () => {
       text: "# Agent design lesson\nKeep tools narrowly scoped",
     };
     expect(renderBullet(item)).toBe(
-      "- **Agent design lesson**\n  Keep tools narrowly scoped\n\n"
+      "- [ ] **Agent design lesson**\n  Keep tools narrowly scoped\n\n"
     );
   });
 });

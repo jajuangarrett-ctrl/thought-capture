@@ -7,7 +7,8 @@ export function buildThoughtFile(section: Section): string {
 }
 
 export function renderBullet(item: ThoughtItem): string {
-  return `- ${formatCapturedText(item.text)}\n\n`;
+  const marker = item.section === "AI Building Insights" ? "- [ ] " : "- ";
+  return `${marker}${formatCapturedText(item.text)}\n\n`;
 }
 
 export function insertAtTopOfThoughtFile(
