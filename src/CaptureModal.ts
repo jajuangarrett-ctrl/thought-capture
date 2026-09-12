@@ -1,3 +1,4 @@
+import { CaptureVoice, captureKey, settingFields } from "./capture-live/panel";
 import { App, ButtonComponent, Modal, Notice, Setting, TFile } from "obsidian";
 import { appendThought } from "./append";
 import {
@@ -11,6 +12,8 @@ import type { Section } from "./types";
 import type ThoughtCapturePlugin from "../main";
 
 export class CaptureModal extends Modal {
+  private voice?: CaptureVoice;
+  private closed = false;
   private plugin: ThoughtCapturePlugin;
   private section: Section = "Self-Improvement";
   private text = "";
@@ -72,11 +75,17 @@ export class CaptureModal extends Modal {
         b.setButtonText("Save & capture another").onClick(() => this.save(true))
       );
 
+    this.voice = new CaptureVoice(contentEl, this.app, "Thought", {
+      fields: () => settingFields(contentEl, ['Capture type', 'Thought']),
+      ready: () => !this.closed && !this.busy && !this.recording,
+      save: async () => !!(await this.save(false))
+    }, () => captureKey(this.app, this.plugin.settings.openaiApiKey));
+
     setTimeout(() => this.textArea?.focus(), 0);
   }
 
   private async toggleRecord() {
-    if (this.busy || !this.recordButton) return;
+    if (this.busy || this.voice?.active || !this.recordButton) return;
 
     if (!this.recording) {
       if (!this.plugin.settings.openaiApiKey) {
@@ -134,7 +143,7 @@ export class CaptureModal extends Modal {
   }
 
   private async save(forceAnother: boolean) {
-    if (this.busy) {
+    if (this.busy || this.recording || this.closed) {
       new Notice("Voice capture still running.");
       return;
     }
@@ -144,6 +153,7 @@ export class CaptureModal extends Modal {
       return;
     }
 
+    this.busy = true;
     let finalText = raw;
     if (this.plugin.settings.anthropicApiKey) {
       try {
@@ -166,6 +176,7 @@ export class CaptureModal extends Modal {
         { text: finalText, section: this.section }
       );
     } catch (e) {
+      this.busy = false;
       new Notice(`Save failed: ${e instanceof Error ? e.message : String(e)}`);
       return;
     }
@@ -183,6 +194,7 @@ export class CaptureModal extends Modal {
     if (reopen) {
       setTimeout(() => new CaptureModal(this.app, this.plugin).open(), 200);
     }
+    return savedPath;
   }
 
   private async openSavedFile(path: string): Promise<void> {
@@ -192,6 +204,7 @@ export class CaptureModal extends Modal {
   }
 
   onClose() {
+    this.closed = true; this.voice?.close();
     if (this.recorder) {
       this.recorder.cancel();
       this.recorder = null;
