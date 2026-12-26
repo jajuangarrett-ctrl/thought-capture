@@ -4,6 +4,7 @@ import type { Section } from "./types";
 
 export interface ThoughtCaptureSettings {
   openaiApiKey: string;
+  useEmailCaptureKey: boolean;
   anthropicApiKey: string;
   thoughtsFolderPath: string;
   showAnotherAfterSave: boolean;
@@ -14,6 +15,7 @@ export interface ThoughtCaptureSettings {
 
 export const DEFAULT_SETTINGS: ThoughtCaptureSettings = {
   openaiApiKey: "",
+  useEmailCaptureKey: true,
   anthropicApiKey: "",
   thoughtsFolderPath: "09 Thoughts",
   showAnotherAfterSave: true,
@@ -73,7 +75,16 @@ export class ThoughtCaptureSettingTab extends PluginSettingTab {
     containerEl.createEl("h3", { text: "Voice transcription & AI copy-edit" });
 
     new Setting(containerEl)
-      .setName("OpenAI API key")
+      .setName("Use Email Capture OpenAI key")
+      .setDesc("Use the saved Email Capture key on this device for Record and Talk to capture. If unavailable, use this plugin’s key or Objective Manager’s existing key.")
+      .addToggle(t => t.setValue(this.plugin.settings.useEmailCaptureKey !== false)
+        .onChange(async value => {
+          this.plugin.settings.useEmailCaptureKey = value;
+          await this.plugin.saveSettings();
+        }));
+
+    new Setting(containerEl)
+      .setName("OpenAI API key (local fallback)")
       .setDesc("Used by Whisper to transcribe voice captures. Stored locally in plugin data.")
       .addText((t) => {
         t.inputEl.type = "password";
